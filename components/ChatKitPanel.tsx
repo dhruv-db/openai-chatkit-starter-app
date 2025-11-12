@@ -324,9 +324,39 @@ export function ChatKitPanel({
       processedFacts.current.clear();
     },
     onError: ({ error }: { error: unknown }) => {
-      // Note that Chatkit UI handles errors for your users.
-      // Thus, your app code doesn't need to display errors on UI.
-      console.error("ChatKit error", error);
+      console.error("ChatKit error details:", {
+        error,
+        type: typeof error,
+        keys: error && typeof error === "object" ? Object.keys(error) : null,
+        timestamp: new Date().toISOString(),
+        userAgent: typeof navigator !== "undefined" ? navigator.userAgent : null,
+        url: typeof window !== "undefined" ? window.location.href : null,
+      });
+      
+      // Enhanced error handling for streaming errors
+      if (error && typeof error === "object") {
+        const errorMessage = (error as { message?: string }).message;
+        const errorCode = (error as { code?: string }).code;
+        const errorName = (error as { name?: string }).name;
+        const stack = (error as { stack?: string }).stack;
+        
+        console.error("StreamError Analysis:", {
+          message: errorMessage,
+          code: errorCode,
+          name: errorName,
+          stack: stack,
+          isStreamError: errorMessage?.includes("generating the assistant's response") || errorName === "StreamError",
+        });
+        
+        // Reset session state on streaming errors to allow retry
+        if (isMountedRef.current) {
+          setIsInitializingSession(false);
+          setErrorState({
+            session: "Response generation failed. Please try again.",
+            retryable: true
+          });
+        }
+      }
     },
   });
 
